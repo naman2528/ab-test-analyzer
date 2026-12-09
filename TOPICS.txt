@@ -1,0 +1,5 @@
+GitHub topics to add (repo page, gear icon next to About):
+statistics, ab-testing, hypothesis-testing, bayesian, experimentation, javascript
+
+Suggested About description:
+Enter visitors and conversions to get a z-test, confidence interval and Bayesian win probability, plan sample size, and see by simulation how peeking at results inflates false positives.

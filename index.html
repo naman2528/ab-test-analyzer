@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A/B Test Analyzer</title>
+<meta name="claude:search" content="An interactive statistics and experimentation tool. Enter visitors and conversions for a control and a variant to get lift, a two-proportion z-test p-value, a confidence interval, a Bayesian probability that the variant wins with posterior distributions, a sample size and power calculator, and a simulation that shows how peeking at results early inflates false positives.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{
+  --bg:#070A18;--ink:#F3F5FF;--muted:#A5AED3;--line:rgba(255,255,255,.14);--glass:rgba(255,255,255,.06);--fill:rgba(255,255,255,.07);
+  --cyan:#22E4FF;--magenta:#FF3DA0;--yellow:#FFD84A;--violet:#8B5CF6;--good:#5CFFA8;--grid:rgba(255,255,255,.08);--pre:rgba(0,0,0,.35);
+  --g1:#22E4FF;--g2:#8B5CF6;--g3:#FF3DA0;--grad:linear-gradient(95deg,var(--g1),var(--g2) 48%,var(--g3));
+  --font-display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--font-body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F3F5FD;--ink:#0C1230;--muted:#475177;--line:rgba(12,18,48,.16);--glass:rgba(255,255,255,.78);--fill:rgba(12,18,48,.06);
+  --cyan:#0A86AA;--magenta:#C81E78;--yellow:#A56A00;--violet:#6D3FE0;--good:#0B8F5A;--grid:rgba(12,18,48,.09);--pre:rgba(12,18,48,.06);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(800px 500px at 90% 0%,rgba(139,92,246,.2),transparent 60%),radial-gradient(600px 400px at 0% 100%,rgba(255,61,160,.13),transparent 60%)}
+h1,h2,h3{font-family:var(--font-display);line-height:1.1;margin:0;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0}a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:6px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;flex-wrap:wrap}
+.back{text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--glass);padding:8px 16px;border-radius:999px}
+.back:hover{border-color:var(--cyan)}
+.tag{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero{padding:10px 0 24px}
+.hero h1{font-size:clamp(32px,5.2vw,56px);font-weight:800;margin:8px 0 12px}
+.hero p{color:var(--muted);max-width:68ch;font-size:17px}
+.note{font-size:13.5px;color:var(--muted);border-left:3px solid var(--yellow);padding:6px 12px;margin-top:14px;max-width:80ch;background:var(--fill);border-radius:0 8px 8px 0}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.g21{grid-template-columns:1.25fr .75fr}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-width:0}
+.card h2{font-size:21px;font-weight:700;margin-bottom:4px}
+.card .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+canvas.chart{display:block;width:100%;height:300px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--fill);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.ctl{display:grid;gap:4px;margin-bottom:12px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;gap:8px}
+.ctl output{font-family:var(--font-mono);color:var(--yellow)}
+input[type=range]{width:100%;accent-color:var(--cyan);height:26px}
+input[type=number],select{width:100%;background:var(--fill);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--ink);font:inherit;font-size:15px}
+select option{background:var(--bg);color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--cyan)}
+.btn{border:1.5px solid var(--line);background:var(--glass);color:var(--ink);padding:10px 18px;border-radius:12px;font:600 15px var(--font-body);cursor:pointer;transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--cyan)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#070A18}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-family:var(--font-mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.scroll{overflow-x:auto}
+tr.best td{color:var(--good);font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:#070A18}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--muted);font-size:15px;margin-top:8px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--fill);padding:1px 6px;border-radius:5px}
+.foot{padding:30px 0 50px;color:var(--muted);font-size:13.5px}
+.confm{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;font-size:13.5px;align-items:stretch;max-width:340px}
+.confm div{padding:10px;border-radius:10px;text-align:center;background:var(--fill)}
+.confm .h{background:none;color:var(--muted);font-size:12px;display:grid;place-items:center}
+@media(max-width:900px){.g2,.g3,.g4,.g21{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head>
+<body><div class="wrap">
+<div class="top"><span></span><span class="tag">Lab 04 · Statistics</span></div>
+<div class="hero"><h1>A/B Test <span class="grad">Analyzer</span></h1>
+<p>Did the new design really win, or was it luck? Enter your numbers for a classical test and a Bayesian read, plan how many visitors you need, and see why checking results early can fool you.</p>
+<p class="note">The default numbers are an example experiment. Replace them with your own. The simulation at the bottom uses random numbers generated in your browser.</p></div>
+
+<div class="grid g21">
+  <div class="card"><h2>Your experiment</h2><p class="sub">Conversions can be sign-ups, purchases or clicks.</p>
+    <div class="grid g2">
+      <div><h3 style="font-size:17px;margin-bottom:8px;color:var(--cyan)">Control (A)</h3><div class="ctl"><label for="na">Visitors</label><input type="number" id="na" value="5000" min="1"></div><div class="ctl"><label for="xa">Conversions</label><input type="number" id="xa" value="500" min="0"></div></div>
+      <div><h3 style="font-size:17px;margin-bottom:8px;color:var(--magenta)">Variant (B)</h3><div class="ctl"><label for="nb">Visitors</label><input type="number" id="nb" value="5000" min="1"></div><div class="ctl"><label for="xb">Conversions</label><input type="number" id="xb" value="565" min="0"></div></div>
+    </div>
+    <div class="ctl" style="max-width:260px"><label for="al">Significance level α</label><select id="al"><option value="0.10">0.10 (90% confidence)</option><option value="0.05" selected>0.05 (95% confidence)</option><option value="0.01">0.01 (99% confidence)</option></select></div>
+    <div class="err" id="err" style="color:var(--magenta);font-size:14px;min-height:20px"></div>
+    <div class="kpis" id="kpis" style="margin:8px 0 0"></div>
+    <div class="card" style="margin-top:14px;background:var(--fill)" id="verdict"></div></div>
+  <div class="card"><h2>Bayesian view</h2><p class="sub">Each curve is what we believe the true conversion rate is, given the data (Beta posterior, uniform prior).</p><canvas class="chart" id="c-post" style="height:300px"></canvas><div class="legend"><span><i style="background:var(--cyan)"></i>Control</span><span><i style="background:var(--magenta)"></i>Variant</span></div><div class="kpis" id="bayes" style="margin:12px 0 0"></div></div>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h2>Plan the sample size</h2><p class="sub">How many visitors per group before you start, so a real effect is likely to be detected.</p>
+    <div class="grid g2"><div class="ctl"><label for="pb">Baseline rate <output id="o-pb"></output></label><input type="range" id="pb" min="0.01" max="0.5" step="0.005" value="0.10"></div>
+    <div class="ctl"><label for="mde">Smallest lift worth detecting <output id="o-mde"></output></label><input type="range" id="mde" min="0.02" max="0.40" step="0.01" value="0.10"></div></div>
+    <div class="ctl" style="max-width:260px"><label for="pw">Power</label><select id="pw"><option value="0.8" selected>80%</option><option value="0.9">90%</option><option value="0.95">95%</option></select></div>
+    <div class="kpi" style="margin-bottom:10px"><b id="n-req">–</b><span id="n-note"></span></div>
+    <canvas class="chart" id="c-pow" style="height:230px"></canvas></div>
+  <div class="card"><h2>Why peeking is dangerous</h2><p class="sub">We run 1,000 fake experiments where A and B are identical. A correct test should call a winner about 5% of the time.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn primary" id="sim">Run 1,000 A/A tests</button><span class="sub" id="sim-note" style="margin:0"></span></div>
+    <canvas class="chart" id="c-sim" style="height:250px"></canvas>
+    <p class="sub" style="margin-top:8px">Each fake test has 14 days with 500 visitors per group per day and a 10% true rate. "Peeking" stops at the first day the p-value dips below 0.05.</p></div>
+</div>
+<details class="card"><summary>How this works</summary><ul>
+<li><b>Z-test:</b> compares two proportions using a pooled standard error under the null hypothesis. The p-value is two-sided. The confidence interval for the difference uses the unpooled standard error.</li>
+<li><b>Bayesian:</b> with a uniform Beta(1,1) prior the posteriors are Beta(1 + conversions, 1 + non-conversions). The probability that B beats A is estimated from 40,000 random draws from each posterior.</li>
+<li><b>Sample size:</b> n = (z<sub>α/2</sub>·√(2p̄q̄) + z<sub>β</sub>·√(p₁q₁ + p₂q₂))² / (p₂ − p₁)², per group, using the same normal approximation as the test.</li>
+<li><b>Peeking:</b> every extra look is another chance for noise to cross the significance line, so the real false-positive rate climbs well above the 5% you intended. Decide the sample size up front and look once.</li>
+<li><b>Limits:</b> assumes independent visitors and a fixed split. It cannot detect novelty effects, sample-ratio mismatch or tracking bugs.</li></ul></details>
+<div class="foot">Plain JavaScript, no libraries.</div>
+</div>
+<script>/* shared helpers for the portfolio lab projects */
+const $ = id => document.getElementById(id);
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeRng(seed){ const u = mulberry32(seed); let spare = null;
+  return { u, n(){ if (spare !== null){ const s = spare; spare = null; return s; } let a = 0, b = 0; while (a === 0) a = u(); b = u(); const r = Math.sqrt(-2*Math.log(a)); spare = r*Math.sin(2*Math.PI*b); return r*Math.cos(2*Math.PI*b); },
+    pois(l){ const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= u(); } while (p > L); return k-1; },
+    exp(m){ return -m*Math.log(1-u()); } }; }
+/* ---- theme sync with the portfolio page ---- */
+(function(){
+  function apply(t){ if (t !== 'light' && t !== 'dark') return; document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('theme', t); } catch(e){} window.dispatchEvent(new Event('themechange')); }
+  let t = null; try { t = localStorage.getItem('theme'); } catch(e){}
+  if (!t){ const h = location.hash.replace('#',''); if (h === 'light' || h === 'dark') t = h; }
+  if (!t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  window.addEventListener('message', e => { if (e.data && e.data.theme) apply(e.data.theme); });
+})();
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* ---- canvas charts ---- */
+function fit(cv){ const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(); const w = r.width, h = r.height; cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h); return { ctx, w, h }; }
+function niceTicks(a,b,n){ const span = b - a, step0 = span/n, mag = Math.pow(10, Math.floor(Math.log10(step0))), r = step0/mag; const step = (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10)*mag; const out = []; for (let v = Math.ceil(a/step)*step; v <= b + 1e-9; v += step) out.push(+v.toPrecision(12)); return out; }
+function axes(cv, o){
+  const { ctx, w, h } = fit(cv); const m = Object.assign({ l:52, r:14, t:14, b:40 }, o.m || {});
+  const pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const X = x => m.l + (x - o.x[0])/(o.x[1]-o.x[0])*pw, Y = y => m.t + ph - (y - o.y[0])/(o.y[1]-o.y[0])*ph;
+  ctx.font = '12px "IBM Plex Mono", monospace'; ctx.lineWidth = 1;
+  const fmt = o.fx || (v => v), fmy = o.fy || (v => v);
+  niceTicks(o.x[0], o.x[1], o.nx || 6).forEach(v => { ctx.strokeStyle = cssv('--grid'); ctx.beginPath(); ctx.moveTo(X(v), m.t); ctx.lineTo(X(v), m.t+ph); ctx.stroke(); ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'center'; ctx.fillText(fmt(v), X(v), m.t+ph+16); });
+  niceTicks(o.y[0], o.y[1], o.ny || 5).forEach(v => { ctx.strokeStyle = cssv('--grid'); ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l+pw, Y(v)); ctx.stroke(); ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'right'; ctx.fillText(fmy(v), m.l-8, Y(v)+4); });
+  ctx.strokeStyle = cssv('--line'); ctx.strokeRect(m.l, m.t, pw, ph);
+  ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'center'; if (o.xl) ctx.fillText(o.xl, m.l+pw/2, h-6);
+  if (o.yl){ ctx.save(); ctx.translate(13, m.t+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(o.yl, 0, 0); ctx.restore(); }
+  return { ctx, w, h, X, Y, m, pw, ph };
+}
+function line(A, xs, ys, color, width, dash){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.strokeStyle = color; c.lineWidth = width || 2; c.setLineDash(dash || []); c.lineJoin = 'round'; c.beginPath(); xs.forEach((x,i) => { const px = A.X(x), py = A.Y(ys[i]); i ? c.lineTo(px,py) : c.moveTo(px,py); }); c.stroke(); c.restore(); }
+function band(A, xs, lo, hi, color){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.fillStyle = color; c.beginPath(); xs.forEach((x,i) => { i ? c.lineTo(A.X(x), A.Y(hi[i])) : c.moveTo(A.X(x), A.Y(hi[i])); }); for (let i = xs.length-1; i >= 0; i--) c.lineTo(A.X(xs[i]), A.Y(lo[i])); c.closePath(); c.fill(); c.restore(); }
+function dots(A, xs, ys, colors, r, alpha){ const c = A.ctx; c.save(); c.beginPath(); c.rect(A.m.l, A.m.t, A.pw, A.ph); c.clip(); c.globalAlpha = alpha == null ? .75 : alpha; for (let i = 0; i < xs.length; i++){ c.fillStyle = Array.isArray(colors) ? colors[i] : colors; c.beginPath(); c.arc(A.X(xs[i]), A.Y(ys[i]), r || 3, 0, 6.2832); c.fill(); } c.restore(); }
+function text(A, s, x, y, color, align){ A.ctx.fillStyle = color || cssv('--ink'); A.ctx.textAlign = align || 'left'; A.ctx.font = '12px "IBM Plex Mono", monospace'; A.ctx.fillText(s, x, y); }
+/* ---- stats ---- */
+function erf(x){ const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1/(1+0.3275911*x); const y = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x); return s*y; }
+const normCdf = z => 0.5*(1 + erf(z/Math.SQRT2));
+function normInv(p){ /* Acklam */ const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00],b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01],c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00],d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];const pl=0.02425;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+const mean = a => a.reduce((s,x) => s+x, 0)/a.length;
+const std = a => { const m = mean(a); return Math.sqrt(a.reduce((s,x) => s+(x-m)*(x-m), 0)/a.length); };
+const fmtN = (x,d) => Number(x).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d });
+let _redraw = []; function onRedraw(f){ _redraw.push(f); }
+window.addEventListener('resize', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => _redraw.forEach(f => f()), 120); });
+window.addEventListener('themechange', () => _redraw.forEach(f => f()));
+/* inside the portfolio viewer, the back link closes the overlay instead of navigating */
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.back'); if (a && window.parent !== window){ e.preventDefault(); window.parent.postMessage({ closeLab: true }, '*'); } });
+</script>
+<script>
+const rng = makeRng(5);
+function lgamma(x){ const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + .5)*Math.log(t); let s = 1.000000000190015; for (let j = 0; j < 6; j++) s += c[j]/++y; return -t + Math.log(2.5066282746310005*s/x); }
+function gammaSample(a){ if (a < 1) return gammaSample(a + 1)*Math.pow(rng.u(), 1/a); const d = a - 1/3, c = 1/Math.sqrt(9*d); for (;;){ let x, v; do { x = rng.n(); v = 1 + c*x; } while (v <= 0); v = v*v*v; const u = rng.u(); if (u < 1 - .0331*x*x*x*x || Math.log(u) < .5*x*x + d*(1 - v + Math.log(v))) return d*v; } }
+const betaSample = (a, b) => { const x = gammaSample(a), y = gammaSample(b); return x/(x + y); };
+const betaPdf = (x, a, b) => Math.exp((a-1)*Math.log(x) + (b-1)*Math.log(1-x) + lgamma(a+b) - lgamma(a) - lgamma(b));
+function analyse(){
+  const na = +$('na').value, xa = +$('xa').value, nb = +$('nb').value, xb = +$('xb').value, al = +$('al').value;
+  let e = ''; if (!(na > 0 && nb > 0)) e = 'Visitors must be greater than zero.'; else if (xa < 0 || xb < 0) e = 'Conversions cannot be negative.'; else if (xa > na || xb > nb) e = 'Conversions cannot exceed visitors.';
+  $('err').textContent = e; if (e) return null;
+  const pa = xa/na, pb = xb/nb, d = pb - pa, pp = (xa + xb)/(na + nb), se0 = Math.sqrt(pp*(1-pp)*(1/na + 1/nb)), z = se0 ? d/se0 : 0, pv = 2*(1 - normCdf(Math.abs(z)));
+  const se1 = Math.sqrt(pa*(1-pa)/na + pb*(1-pb)/nb), zc = normInv(1 - al/2), lo = d - zc*se1, hi = d + zc*se1;
+  const aA = 1 + xa, bA = 1 + na - xa, aB = 1 + xb, bB = 1 + nb - xb; let win = 0, loss = 0; const M = 40000; for (let i = 0; i < M; i++){ const sa = betaSample(aA, bA), sb = betaSample(aB, bB); if (sb > sa) win++; loss += Math.max(0, sa - sb); }
+  return { na, xa, nb, xb, pa, pb, d, rel: pa ? d/pa : 0, z, pv, lo, hi, al, pWin: win/M, loss: loss/M, aA, bA, aB, bB };
+}
+function render(){
+  const r = analyse(); if (!r){ $('kpis').innerHTML = ''; return; }
+  $('kpis').innerHTML = [[(r.pa*100).toFixed(2) + '% → ' + (r.pb*100).toFixed(2) + '%', 'conversion rate, A → B'], [(r.rel >= 0 ? '+' : '') + (r.rel*100).toFixed(1) + '%', 'relative lift'], [r.pv < .0001 ? '< 0.0001' : r.pv.toFixed(4), 'p-value (two-sided)'], [(r.d*100 >= 0 ? '+' : '') + (r.d*100).toFixed(2) + ' pts', `${(1-r.al)*100}% CI: ${(r.lo*100).toFixed(2)} to ${(r.hi*100).toFixed(2)}`]].map(k => `<div class="kpi"><b style="font-size:22px">${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  const sig = r.pv < r.al; let t, c;
+  if (sig && r.d > 0){ t = 'Variant B is better'; c = 'var(--good)'; } else if (sig){ t = 'Variant B is worse'; c = 'var(--magenta)'; } else { t = 'No clear winner yet'; c = 'var(--yellow)'; }
+  $('verdict').innerHTML = `<h3 style="font-size:22px;color:${c}">${t}</h3><p style="margin-top:6px;color:var(--muted)">${sig ? `The difference is unlikely to be chance (p = ${r.pv.toFixed(4)} below α = ${r.al}). ` : `The data are consistent with no real difference (p = ${r.pv.toFixed(3)}, α = ${r.al}). The interval still includes zero, so more data may be needed. `}The true change plausibly lies between ${(r.lo*100).toFixed(2)} and ${(r.hi*100).toFixed(2)} percentage points. Significant does not mean important: check whether the lift is large enough to matter for the business, and only trust it if the sample size was fixed in advance.</p>`;
+  $('bayes').innerHTML = [[(r.pWin*100).toFixed(1) + '%', 'chance B beats A'], [(r.loss*100).toFixed(3) + ' pts', 'expected loss if you ship B']].map(k => `<div class="kpi"><b style="font-size:22px">${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  const sdA = Math.sqrt(r.pa*(1-r.pa)/r.na), sdB = Math.sqrt(r.pb*(1-r.pb)/r.nb), lo = clamp(Math.min(r.pa - 4.5*sdA, r.pb - 4.5*sdB), 0.0005, .999), hi = clamp(Math.max(r.pa + 4.5*sdA, r.pb + 4.5*sdB), .001, .9995), xs = [], ya = [], yb = [];
+  for (let i = 0; i <= 240; i++){ const x = lo + (hi - lo)*i/240; xs.push(x); ya.push(betaPdf(x, r.aA, r.bA)); yb.push(betaPdf(x, r.aB, r.bB)); }
+  const A = axes($('c-post'), { x:[lo, hi], y:[0, Math.max(...ya, ...yb)*1.08], xl:'true conversion rate', yl:'density', fx:v => (v*100).toFixed(1) + '%', fy:v => '', nx:5 });
+  band(A, xs, xs.map(() => 0), ya, 'rgba(34,228,255,.2)'); band(A, xs, xs.map(() => 0), yb, 'rgba(255,61,160,.2)'); line(A, xs, ya, cssv('--cyan'), 2.4); line(A, xs, yb, cssv('--magenta'), 2.4);
+}
+function nReq(p1, rel, al, pw){ const p2 = p1*(1 + rel), pbar = (p1 + p2)/2, za = normInv(1 - al/2), zb = normInv(pw); return Math.ceil(Math.pow(za*Math.sqrt(2*pbar*(1-pbar)) + zb*Math.sqrt(p1*(1-p1) + p2*(1-p2)), 2)/Math.pow(p2 - p1, 2)); }
+function plan(){
+  const p = +$('pb').value, m = +$('mde').value, al = +$('al').value, pw = +$('pw').value; $('o-pb').textContent = (p*100).toFixed(1) + '%'; $('o-mde').textContent = '+' + (m*100).toFixed(0) + '% relative';
+  const n = nReq(p, m, al, pw); $('n-req').textContent = fmtN(n) + ' per group'; $('n-note').textContent = `${fmtN(2*n)} visitors in total to detect ${(p*100).toFixed(1)}% → ${(p*(1+m)*100).toFixed(2)}% at ${(1-al)*100}% confidence and ${pw*100}% power.`;
+  const xs = [], ys = []; for (let v = .02; v <= .401; v += .01){ xs.push(v); ys.push(nReq(p, v, al, pw)); }
+  const A = axes($('c-pow'), { x:[.02, .4], y:[0, Math.min(Math.max(...ys), n*3)*1.05], xl:'smallest lift to detect (relative)', yl:'visitors per group', m:{l:76}, fx:v => (v*100).toFixed(0) + '%', fy:v => fmtN(v), nx:6 });
+  line(A, xs, ys, cssv('--violet'), 2.6); dots(A, [m], [n], cssv('--yellow'), 7, 1);
+}
+let simRes = null;
+function simulate(){
+  const T = 1000, days = 14, nd = 500, p = .10, bin = () => clamp(Math.round(nd*p + Math.sqrt(nd*p*(1-p))*rng.n()), 0, nd); let fixed = 0, peek = 0;
+  for (let t = 0; t < T; t++){ let xa = 0, xb = 0, hit = false; for (let d = 1; d <= days; d++){ xa += bin(); xb += bin(); const n = nd*d, pp = (xa + xb)/(2*n), se = Math.sqrt(pp*(1-pp)*2/n), z = (xb - xa)/n/se; if (!hit && Math.abs(z) > 1.96) hit = true; if (d === days && Math.abs(z) > 1.96) fixed++; } if (hit) peek++; }
+  simRes = { fixed:fixed/T*100, peek:peek/T*100 }; drawSim(); $('sim-note').textContent = '';
+}
+function drawSim(){
+  const cv = $('c-sim'), { ctx, w, h } = fit(cv), r = simRes || { fixed:0, peek:0 }, mx = 40, bw = Math.min(110, w/4), base = h - 36, top = 20;
+  ctx.font = '12.5px "IBM Plex Sans"'; ctx.strokeStyle = cssv('--grid');
+  [0, 10, 20, 30, 40].forEach(v => { const y = base - v/mx*(base - top); ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(w - 10, y); ctx.stroke(); ctx.fillStyle = cssv('--muted'); ctx.textAlign = 'right'; ctx.fillText(v + '%', 34, y + 4); });
+  const bars = [['Test once at day 14', r.fixed, cssv('--cyan')], ['Peek every day', r.peek, cssv('--magenta')]];
+  bars.forEach((b, i) => { const x = 60 + (w - 80)*(i + .5)/2 - bw/2, hgt = b[1]/mx*(base - top); ctx.fillStyle = b[2]; ctx.fillRect(x, base - hgt, bw, hgt); ctx.fillStyle = cssv('--ink'); ctx.textAlign = 'center'; ctx.font = 'bold 16px "IBM Plex Sans"'; ctx.fillText(simRes ? b[1].toFixed(1) + '%' : '–', x + bw/2, base - hgt - 6); ctx.font = '12.5px "IBM Plex Sans"'; ctx.fillStyle = cssv('--muted'); ctx.fillText(b[0], x + bw/2, base + 18); });
+  const y5 = base - 5/mx*(base - top); ctx.setLineDash([6, 4]); ctx.strokeStyle = cssv('--yellow'); ctx.beginPath(); ctx.moveTo(40, y5); ctx.lineTo(w - 10, y5); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = cssv('--yellow'); ctx.textAlign = 'left'; ctx.fillText('5% intended', 46, y5 - 5);
+}
+$('sim').addEventListener('click', () => { $('sim-note').textContent = 'Running…'; setTimeout(simulate, 30); });
+['na','xa','nb','xb','al'].forEach(i => $(i).addEventListener('input', () => { render(); plan(); }));
+['pb','mde','pw'].forEach(i => $(i).addEventListener('input', plan));
+onRedraw(() => { render(); plan(); drawSim(); }); render(); plan(); simulate();
+window.__lab = { sim: simRes, nReq: nReq(.1, .1, .05, .8), r: (() => { const r = analyse(); return { p:+r.pv.toFixed(4), pWin:r.pWin, lo:r.lo, hi:r.hi }; })() };
+</script></body></html>
