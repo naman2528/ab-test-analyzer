@@ -2,7 +2,7 @@
 
 Enter visitors and conversions to get a z-test, confidence interval and Bayesian win probability, plan sample size, and see by simulation how peeking at results inflates false positives.
 
-**Live demo:** https://YOUR-GITHUB-USERNAME.github.io/ab-test-analyzer/  *(works after you enable GitHub Pages, see below)*
+**Live demo:** https://naman2528.github.io/ab-test-analyzer/  *(works after you enable GitHub Pages, see below)*
 
 ## What it shows
 - Example experiment: 10.0% vs 11.3% conversion, p = 0.035, Bayesian P(B > A) about 98%
